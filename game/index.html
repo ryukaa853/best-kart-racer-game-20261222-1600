@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo Tiki Grand Prix — kart racing on Sunset Atoll</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1b2a4a;
+    font-family: "Arial Rounded MT Bold", "Helvetica Rounded", system-ui, "Segoe UI", Arial, sans-serif;
+    user-select: none; -webkit-user-select: none; }
+  #gl { position: absolute; inset: 0; }
+  canvas.webgl { display: block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; color: #fff; display: none; }
+  .panel { background: linear-gradient(160deg, rgba(9,48,64,.82), rgba(9,48,64,.62));
+    border: 3px solid rgba(255,255,255,.85); border-radius: 18px;
+    box-shadow: 0 6px 0 rgba(0,0,0,.25), 0 12px 28px rgba(0,0,0,.35); }
+  #posBox { position: absolute; left: 22px; top: 20px; padding: 8px 20px 10px; text-align: center; }
+  #posNum { font-size: 62px; line-height: .95; font-weight: 900; color: #ffd23f;
+    text-shadow: 0 3px 0 #c7512c, 0 6px 14px rgba(0,0,0,.45); }
+  #posNum small { font-size: 26px; color: #fff; }
+  #lapLine { font-size: 19px; font-weight: 800; letter-spacing: 1px; }
+  #lapLine b { color: #7df0d4; }
+  #timeBox { position: absolute; left: 22px; top: 168px; padding: 7px 16px; font-size: 17px; font-weight: 800; }
+  #timeBox span { color: #7df0d4; }
+  #itemBox { position: absolute; left: 50%; top: 20px; transform: translateX(-50%);
+    width: 104px; height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  #itemIcon { font-size: 46px; line-height: 1; text-shadow: 0 3px 6px rgba(0,0,0,.5); }
+  #itemName { font-size: 11px; font-weight: 900; letter-spacing: .6px; text-align: center; padding: 0 4px; }
+  #itemKey { position: absolute; bottom: -12px; background: #ff5d47; border: 2px solid #fff; border-radius: 999px;
+    font-size: 11px; font-weight: 900; padding: 2px 10px; }
+  #speedBox { position: absolute; right: 24px; bottom: 22px; padding: 8px 22px 10px; text-align: right; }
+  #speedNum { font-size: 58px; font-weight: 900; line-height: .95; color: #fff;
+    text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  #speedBox small { font-size: 16px; font-weight: 800; color: #7df0d4; letter-spacing: 2px; }
+  #mangoLine { font-size: 16px; font-weight: 900; color: #ffd23f; }
+  #mapBox { position: absolute; left: 22px; bottom: 22px; padding: 10px; }
+  #minimap { display: block; }
+  #standings { position: absolute; right: 24px; top: 20px; padding: 10px 14px; min-width: 196px; }
+  #standings h4 { font-size: 12px; letter-spacing: 2px; color: #7df0d4; margin-bottom: 6px; }
+  .srow { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; padding: 2.5px 6px; border-radius: 8px; }
+  .srow.me { background: rgba(255,210,63,.28); outline: 2px solid #ffd23f; }
+  .chip { width: 15px; height: 15px; border-radius: 5px; border: 2px solid #fff; flex: none; }
+  .srow .gap { margin-left: auto; font-size: 12px; color: #bfe9ff; font-weight: 700; }
+  #banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%,-50%) rotate(-3deg);
+    font-size: 84px; font-weight: 900; letter-spacing: 2px; color: #ffd23f; text-align: center;
+    text-shadow: 0 4px 0 #c7512c, 0 10px 30px rgba(0,0,0,.55); display: none; white-space: nowrap; }
+  #subBanner { position: absolute; left: 50%; top: calc(30% + 78px); transform: translateX(-50%);
+    font-size: 24px; font-weight: 900; color: #fff; text-shadow: 0 3px 8px rgba(0,0,0,.6); display: none; }
+  #toast { position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%);
+    background: rgba(9,48,64,.85); border: 2px solid #7df0d4; border-radius: 999px;
+    padding: 7px 20px; font-size: 17px; font-weight: 900; display: none; }
+  #driftBar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: 240px; height: 14px;
+    border: 3px solid rgba(255,255,255,.9); border-radius: 999px; background: rgba(0,0,0,.35); display: none; overflow: hidden; }
+  #driftFill { height: 100%; width: 0%; background: linear-gradient(90deg,#37c8ff,#7df0d4,#ffd23f,#ff5d47); }
+
+  /* ---------- Menus ---------- */
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+  #titleScreen { justify-content: flex-start; padding-top: 4.5vh;
+    background: linear-gradient(180deg, rgba(20,16,64,.42), rgba(20,16,64,0) 46%, rgba(20,16,64,.34)); }
+  .logoTop { font-size: 30px; font-weight: 900; letter-spacing: 12px; color: #7df0d4;
+    text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .logo { font-size: 104px; font-weight: 900; line-height: .92; text-align: center; letter-spacing: 1px;
+    background: linear-gradient(180deg,#fff3b0 8%,#ffd23f 38%,#ff8a3d 68%,#ff5d47 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 5px 0 rgba(122,42,20,.9)) drop-shadow(0 14px 26px rgba(0,0,0,.45)); }
+  .logoSub { margin-top: 8px; font-size: 23px; font-weight: 900; letter-spacing: 6px; color: #fff;
+    text-shadow: 0 3px 8px rgba(0,0,0,.6); }
+  .card { margin-top: 3.2vh; background: linear-gradient(165deg, rgba(9,48,64,.88), rgba(14,74,92,.82));
+    border: 3px solid rgba(255,255,255,.9); border-radius: 24px; padding: 18px 26px 20px;
+    box-shadow: 0 10px 0 rgba(0,0,0,.22), 0 24px 50px rgba(0,0,0,.4); text-align: center; max-width: 880px; }
+  .card h3 { font-size: 14px; letter-spacing: 3px; color: #7df0d4; margin-bottom: 10px; }
+  #racerRow { display: flex; gap: 10px; justify-content: center; }
+  .racerBtn { pointer-events: auto; cursor: pointer; width: 88px; padding: 10px 4px 8px; border-radius: 16px;
+    border: 3px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff;
+    font-family: inherit; transition: transform .08s; }
+  .racerBtn:hover { transform: translateY(-3px); }
+  .racerBtn.sel { border-color: #ffd23f; background: rgba(255,210,63,.22); box-shadow: 0 0 0 3px rgba(255,210,63,.35); }
+  .racerBtn .dot { width: 34px; height: 34px; margin: 0 auto 6px; border-radius: 12px; border: 3px solid #fff; }
+  .racerBtn .nm { font-size: 12.5px; font-weight: 900; line-height: 1.15; }
+  .racerBtn .st { font-size: 10.5px; font-weight: 700; color: #bfe9ff; margin-top: 3px; line-height: 1.3; }
+  .optRow { display: flex; gap: 10px; justify-content: center; margin-top: 14px; align-items: center; }
+  .optBtn { pointer-events: auto; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 900;
+    padding: 8px 18px; border-radius: 999px; border: 3px solid rgba(255,255,255,.4);
+    background: rgba(255,255,255,.08); color: #fff; }
+  .optBtn.sel { border-color: #7df0d4; background: rgba(125,240,212,.22); }
+  #startBtn { pointer-events: auto; cursor: pointer; margin-top: 18px; font-family: inherit;
+    font-size: 30px; font-weight: 900; letter-spacing: 1px; color: #5b2408;
+    background: linear-gradient(180deg,#ffe066,#ffb703); border: 4px solid #fff; border-radius: 999px;
+    padding: 13px 58px; box-shadow: 0 7px 0 #c7512c, 0 18px 34px rgba(0,0,0,.4); }
+  #startBtn:hover { transform: translateY(-2px) scale(1.02); }
+  .keys { margin-top: 14px; font-size: 14.5px; font-weight: 700; color: #dff6ff; line-height: 1.55; }
+  .keys b { background: rgba(255,255,255,.16); border: 1.5px solid rgba(255,255,255,.55);
+    border-radius: 6px; padding: 0 7px; font-size: 13px; }
+
+  #pauseScreen, #resultsScreen { background: rgba(10,20,48,.55); backdrop-filter: blur(3px); }
+  .bigTitle { font-size: 64px; font-weight: 900; color: #ffd23f; letter-spacing: 2px;
+    text-shadow: 0 4px 0 #c7512c, 0 12px 30px rgba(0,0,0,.5); }
+  #resultsTable { margin-top: 18px; min-width: 520px; }
+  .rrow { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 900;
+    padding: 8px 18px; border-radius: 14px; margin: 5px 0; background: rgba(255,255,255,.09); }
+  .rrow.me { background: rgba(255,210,63,.3); outline: 3px solid #ffd23f; }
+  .rrow .tm { margin-left: auto; color: #bfe9ff; font-size: 17px; }
+  .menuBtn { pointer-events: auto; cursor: pointer; font-family: inherit; font-size: 21px; font-weight: 900;
+    margin: 16px 6px 0; padding: 11px 34px; border-radius: 999px; border: 3px solid #fff;
+    background: linear-gradient(180deg,#2ec4b6,#15917f); color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.3); }
+  .menuBtn.alt { background: linear-gradient(180deg,#ff8a3d,#ff5d47); }
+  #vignette { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 62%, rgba(10,10,40,.32) 100%); }
+</style>
+</head>
+<body>
+<div id="gl"></div>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div id="posBox" class="panel"><div id="posNum">8<small>th</small></div><div id="lapLine">LAP <b>1</b> / 3</div></div>
+  <div id="timeBox" class="panel">TIME <span id="raceTime">0:00.0</span></div>
+  <div id="itemBox" class="panel"><div id="itemIcon">?</div><div id="itemName">ITEM</div><div id="itemKey">E / CLICK</div></div>
+  <div id="standings" class="panel"><h4>SUNSET ATOLL GP</h4><div id="standRows"></div></div>
+  <div id="mapBox" class="panel"><canvas id="minimap" width="186" height="186"></canvas></div>
+  <div id="speedBox" class="panel"><div id="mangoLine">🥭 × 0</div><div id="speedNum">0</div><small>KM/H</small></div>
+  <div id="banner"></div><div id="subBanner"></div><div id="toast"></div>
+  <div id="driftBar"><div id="driftFill"></div></div>
+</div>
+
+<div id="titleScreen" class="screen">
+  <div class="logoTop">TURBO</div>
+  <div class="logo">TIKI<br>GRAND PRIX</div>
+  <div class="logoSub">★ SUNSET ATOLL CIRCUIT ★</div>
+  <div class="card">
+    <h3>CHOOSE YOUR RACER</h3>
+    <div id="racerRow"></div>
+    <div class="optRow" id="classRow">
+      <button class="optBtn" data-cc="0.82">🌴 COCONUT CUP · 50cc</button>
+      <button class="optBtn sel" data-cc="1">🍍 PINEAPPLE CUP · 100cc</button>
+      <button class="optBtn" data-cc="1.18">🌋 VOLCANO CUP · 150cc</button>
+    </div>
+    <button id="startBtn">START RACE ▸</button>
+    <div class="keys">
+      <b>W</b>/<b>↑</b> accelerate · <b>S</b>/<b>↓</b> brake · <b>A</b><b>D</b> steer ·
+      <b>SHIFT</b> drift for mini-turbo · <b>E</b> or <b>CLICK</b> use item<br>
+      Grab item boxes, ride the boost pads, collect mangoes — 3 laps, 8 racers, first across the line wins!
+    </div>
+  </div>
+</div>
+
+<div id="pauseScreen" class="screen">
+  <div class="bigTitle">PAUSED</div>
+  <div>
+    <button class="menuBtn" id="resumeBtn">RESUME</button>
+    <button class="menuBtn alt" id="restartBtn">RESTART RACE</button>
+    <button class="menuBtn" id="quitBtn">TITLE</button>
+  </div>
+  <div class="keys"><b>P</b>/<b>ESC</b> resume · <b>R</b> restart · <b>M</b> mute</div>
+</div>
+
+<div id="resultsScreen" class="screen">
+  <div class="bigTitle" id="resultsTitle">🏆 YOU WIN!</div>
+  <div class="card" style="margin-top:14px"><div id="resultsTable"></div></div>
+  <div>
+    <button class="menuBtn alt" id="againBtn">RACE AGAIN</button>
+    <button class="menuBtn" id="titleBtn">TITLE</button>
+  </div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
